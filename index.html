@@ -85,10 +85,12 @@
 <div class="hint">ZQSD / FL&Egrave;CHES &middot; ESPACE = SAUT &middot; SOURIS = CAM&Eacute;RA</div>
 
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 
 /* ---------------- renderer ---------------- */
 const canvas = document.getElementById('scene');
@@ -526,6 +528,62 @@ const state = { mode: 'idle', level: 0, lives: 3, coins: 0, totalCoins: 0, start
 const input = { x: 0, y: 0, jump: false, jumpPressed: false, touchActive: false };
 let camYaw = 0, camPitch = 0.42, camDist = 10.4;
 
+/* ---------------- végétation 3D (modèles CC0) ---------------- */
+const props = [];
+const PROP_MODELS = {};
+const propLoader = new GLTFLoader();
+[['tree', 'assets/tree_high.glb'], ['tree2', 'assets/tree_med.glb'], ['rock', 'assets/rock.glb'], ['cliff', 'assets/cliff.glb']].forEach(function (entry) {
+  propLoader.load(entry[1], function (gltf) {
+    const box = new THREE.Box3().setFromObject(gltf.scene);
+    PROP_MODELS[entry[0]] = {
+      scene: gltf.scene,
+      height: Math.max(0.01, box.max.y - box.min.y),
+      bottom: box.min.y
+    };
+    decoratePlatforms();
+  });
+});
+
+function clearProps() {
+  for (let i = 0; i < props.length; i++) scene.remove(props[i]);
+  props.length = 0;
+}
+
+function decoratePlatforms() {
+  clearProps();
+  if (!PROP_MODELS.tree) return;
+
+  colliders.forEach(function (c, i) {
+    if (c.move) return;
+    const w = c.half.x * 2, d = c.half.z * 2;
+    if (w < 2.6 || d < 2.6) return;
+    if (i % 3 !== 0) return;
+
+    let key = 'tree';
+    const r = (i * 37) % 10;
+    if (r < 3) key = 'tree2';
+    else if (r < 5) key = 'rock';
+    else if (r < 6) key = 'cliff';
+
+    const m = PROP_MODELS[key];
+    if (!m) return;
+
+    const o = skeletonClone(m.scene);
+    const targetH = key === 'cliff' ? Math.min(3.2, Math.min(w, d) * 0.8) : Math.min(2.8, Math.max(1.3, Math.min(w, d) * 0.6));
+    const s = targetH / m.height;
+    o.scale.setScalar(s);
+    o.position.set(
+      c.base.x + (((i * 53) % 100) / 100 - 0.5) * (w * 0.5),
+      c.max.y - m.bottom * s,
+      c.base.z + (((i * 71) % 100) / 100 - 0.5) * (d * 0.5)
+    );
+    o.rotation.y = ((i * 29) % 360) * Math.PI / 180;
+    o.traverse(function (mm) { if (mm.isMesh) mm.castShadow = true; });
+    scene.add(o);
+    props.push(o);
+  });
+}
+
 function clearWorld() {
   for (let i = colliders.length - 1; i >= 0; i--) {
     const c = colliders[i];
@@ -548,6 +606,7 @@ function clearWorld() {
   }
   decor.length = 0;
 
+  clearProps();
   if (goalMesh) { scene.remove(goalMesh); goalMesh = null; goalLight = null; }
   particles.length = 0;
 }
@@ -562,6 +621,7 @@ function buildLevel(index) {
   addGoal(L.goal[0], L.goal[1] + 0.5, L.goal[2]);
   if (L.clouds) addClouds(L.clouds, 0xffffff);
   if (L.stars) addStars(L.stars);
+  decoratePlatforms();
 
   player.pos.set(L.spawn[0], L.spawn[1], L.spawn[2]);
   player.vel.set(0, 0, 0);
