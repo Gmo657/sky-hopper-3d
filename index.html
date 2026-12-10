@@ -453,7 +453,7 @@ let heroMixer = null;
 let heroActions = {};
 let heroCurrent = null;
 const heroLoader = new GLTFLoader();
-heroLoader.load('assets/hero.glb', function (gltf) {
+heroLoader.load('assets/hero2.glb', function (gltf) {
   try {
     const box = new THREE.Box3().setFromObject(gltf.scene);
     const hh = Math.max(0.01, box.max.y - box.min.y);
