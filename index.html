@@ -224,16 +224,16 @@ function roundedSlab(w, h, d, r) {
   if (geoCache[key]) return geoCache[key];
 
   const shape = new THREE.Shape();
-  const hw = w / 2 - r, hd = d / 2 - r;
-  shape.moveTo(-hw - r, -hd - r);
-  shape.lineTo(-hw - r, hd + r);
-  shape.quadraticCurveTo(-hw - r, hd + r, -hw, hd + r);
-  shape.lineTo(hw, hd + r);
-  shape.quadraticCurveTo(hw + r, hd + r, hw + r, hd);
-  shape.lineTo(hw + r, -hd);
-  shape.quadraticCurveTo(hw + r, -hd - r, hw, -hd - r);
-  shape.lineTo(-hw, -hd - r);
-  shape.quadraticCurveTo(-hw - r, -hd - r, -hw - r, -hd);
+  const hw = w / 2, hd = d / 2;
+  shape.moveTo(-hw + r, -hd);
+  shape.lineTo(hw - r, -hd);
+  shape.quadraticCurveTo(hw, -hd, hw, -hd + r);
+  shape.lineTo(hw, hd - r);
+  shape.quadraticCurveTo(hw, hd, hw - r, hd);
+  shape.lineTo(-hw + r, hd);
+  shape.quadraticCurveTo(-hw, hd, -hw, hd - r);
+  shape.lineTo(-hw, -hd + r);
+  shape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
 
   const bevel = Math.min(0.12, h * 0.3, r * 0.8);
   const geo = new THREE.ExtrudeGeometry(shape, {
@@ -390,10 +390,10 @@ function addGoal(x, y, z) {
 function addClouds(count, color) {
   for (let i = 0; i < count; i++) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: HALO, color: color, transparent: true, opacity: 0.18,
+      map: HALO, color: color, transparent: true, opacity: 0.10,
       blending: THREE.AdditiveBlending, depthWrite: false
     }));
-    const sc = 8 + Math.random() * 14;
+    const sc = 7 + Math.random() * 11;
     s.scale.set(sc, sc * 0.55, 1);
     s.position.set((Math.random() - 0.5) * 90, 6 + Math.random() * 16, -20 - Math.random() * 60);
     scene.add(s);
