@@ -448,6 +448,34 @@ playerGroup.add(shine);
 
 scene.add(playerGroup);
 
+/* héros 3D animé */
+let heroMixer = null;
+let heroActions = {};
+let heroCurrent = null;
+const heroLoader = new GLTFLoader();
+heroLoader.load('assets/hero.glb', function (gltf) {
+  try {
+    const box = new THREE.Box3().setFromObject(gltf.scene);
+    const hh = Math.max(0.01, box.max.y - box.min.y);
+    const s = 1.5 / hh;
+    const model = gltf.scene;
+    model.scale.setScalar(s);
+    model.position.y = -0.7 - box.min.y * s;
+    model.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    playerGroup.add(model);
+    bodyMesh.visible = false;
+    eyeL.visible = false;
+    eyeR.visible = false;
+    shine.material.opacity = 0.22;
+    heroMixer = new THREE.AnimationMixer(model);
+    (gltf.animations || []).forEach(function (c) {
+      heroActions[c.name.toLowerCase()] = heroMixer.clipAction(c);
+    });
+    const idle = heroActions.idle || Object.values(heroActions)[0];
+    if (idle) { idle.play(); heroCurrent = idle; }
+  } catch (e) { console.log('héros', e); }
+});
+
 // ombre de contact
 const shadowTex = (function () {
   const c = document.createElement('canvas');
@@ -899,6 +927,22 @@ function update(dt) {
   playerGroup.position.copy(player.pos);
   playerGroup.rotation.y = state.facing;
   bodyMesh.rotation.z = -player.vel.x * 0.006;
+
+  if (heroMixer) {
+    heroMixer.update(dt);
+    const speed = Math.hypot(player.vel.x, player.vel.z);
+    const grounded = Math.abs(player.vel.y) < 0.1;
+    let key = 'idle';
+    if (speed > 3.5) key = 'run';
+    else if (speed > 0.8) key = 'walk';
+    if (!grounded) key = 'run';
+    const want = heroActions[key] || heroActions.idle || heroCurrent;
+    if (want && want !== heroCurrent) {
+      if (heroCurrent) heroCurrent.fadeOut(0.16);
+      want.reset().fadeIn(0.16).play();
+      heroCurrent = want;
+    }
+  }
 
   // ombre de contact
   let groundY = -999;
