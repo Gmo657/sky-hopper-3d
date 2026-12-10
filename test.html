@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>test</title>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body style="background:#0b0e18;color:#7dffb0;font:18px monospace;padding:24px">
+<div id="out">demarrage</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const out = document.getElementById('out');
+out.textContent = 'three ok r' + THREE.REVISION;
+new GLTFLoader().load('assets/tree_high.glb', function (g) {
+  const box = new THREE.Box3().setFromObject(g.scene);
+  out.textContent = 'OK enfants=' + g.scene.children.length + ' hauteur=' + (box.max.y - box.min.y).toFixed(2);
+}, undefined, function (e) { out.textContent = 'ERREUR ' + (e && (e.message || e.type || String(e))); });
+</script></body></html>
