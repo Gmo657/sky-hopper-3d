@@ -542,8 +542,8 @@ const propLoader = new GLTFLoader();
       bottom: box.min.y
     };
     decoratePlatforms();
-    } catch (err) { var el = document.getElementById('hCoins'); if (el) el.textContent = 'ERR ' + err.message; }
-  }, undefined, function (e) { var el2 = document.getElementById('hCoins'); if (el2) el2.textContent = 'LOADFAIL ' + entry[0]; });
+    } catch (err) { console.log(err); }
+  }, undefined, function (e) { console.log(entry[0], e); });
 });
 
 function clearProps() {
@@ -583,7 +583,7 @@ function decoratePlatforms() {
     o.traverse(function (mm) { if (mm.isMesh) mm.castShadow = true; });
     scene.add(o);
     props.push(o);
-  }); } catch (err) { var el3 = document.getElementById('hCoins'); if (el3) el3.textContent = 'PROPS ' + err.message; }
+  }); } catch (err) { console.log(err); }
 }
 
 function clearWorld() {
