@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a1020">
+<title>Sky Hopper 3D</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a1020;
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eef4ff}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  .hud{position:fixed;top:0;left:0;right:0;padding:14px 16px;display:flex;gap:10px;
+    justify-content:space-between;pointer-events:none;font-size:13px;letter-spacing:.06em}
+  .chip{background:rgba(12,20,38,.55);backdrop-filter:blur(14px) saturate(180%);
+    border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:9px 13px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 24px rgba(0,0,0,.35);
+    display:flex;align-items:center;gap:8px}
+  .chip b{font-weight:800}
+  .gold{color:#ffd166}
+  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:16px;text-align:center;padding:26px;z-index:10;
+    background:radial-gradient(circle at 50% 30%,rgba(20,40,80,.6),rgba(6,10,20,.92));
+    backdrop-filter:blur(10px)}
+  .overlay.hidden{display:none}
+  h1{margin:0;font-size:clamp(26px,7vw,46px);letter-spacing:-.02em;
+    background:linear-gradient(120deg,#fff,#9fe8ff 55%,#ffd166);-webkit-background-clip:text;background-clip:text;color:transparent}
+  h2{margin:0;font-size:clamp(20px,5vw,32px)}
+  p{margin:0;max-width:460px;line-height:1.7;font-size:14px;color:#b9c6e0}
+  .btn{font-family:inherit;font-size:14px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+    border:0;border-radius:999px;padding:16px 34px;cursor:pointer;color:#06121f;
+    background:linear-gradient(180deg,#9ff6e4,#28f0c8);box-shadow:0 10px 30px rgba(40,240,200,.35),inset 0 1px 0 #fff;
+    transition:transform .12s}
+  .btn:active{transform:scale(.96)}
+  .btn.ghost{background:rgba(255,255,255,.1);color:#eef4ff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+  .stats{display:flex;gap:18px;font-size:13px;color:#9fb0cc}
+  .stats b{color:#fff}
+  #stick{position:fixed;left:22px;bottom:26px;width:132px;height:132px;border-radius:50%;
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);
+    backdrop-filter:blur(10px);display:none;touch-action:none;z-index:5}
+  #knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ffffff,#8fe9ff 60%,#28f0c8);
+    box-shadow:0 6px 18px rgba(0,0,0,.4),inset 0 -2px 6px rgba(0,0,0,.25)}
+  #jump{position:fixed;right:24px;bottom:34px;width:96px;height:96px;border-radius:50%;
+    border:1px solid rgba(255,255,255,.2);background:rgba(255,209,102,.16);color:#ffd166;
+    font-size:30px;display:none;align-items:center;justify-content:center;z-index:5;
+    backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+  body.touch #stick{display:block}
+  body.touch #jump{display:flex}
+  .hint{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);font-size:11px;
+    color:rgba(230,240,255,.55);letter-spacing:.12em;text-transform:uppercase;pointer-events:none;z-index:4}
+  body.touch .hint{display:none}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div class="hud">
+  <div class="chip"><span>NIVEAU</span><b id="hLevel">1</b></div>
+  <div class="chip"><span class="gold">&#9679;</span><b id="hCoins">0/0</b></div>
+  <div class="chip"><span>TEMPS</span><b id="hTime">0:00</b></div>
+  <div class="chip"><span>VIES</span><b id="hLives">3</b></div>
+</div>
+
+<div class="overlay" id="startScreen">
+  <h1>Sky Hopper 3D</h1>
+  <p>Saute de plateforme en plateforme, ramasse les cristaux dor&eacute;s et atteins le portail lumineux. Trois mondes t'attendent.</p>
+  <p><b>PC</b> : ZQSD / fl&egrave;ches, espace pour sauter, souris pour tourner la cam&eacute;ra.<br><b>Mobile</b> : joystick &agrave; gauche, bouton de saut &agrave; droite, glisse pour la cam&eacute;ra.</p>
+  <button class="btn" id="startBtn">Jouer</button>
+</div>
+
+<div class="overlay hidden" id="endScreen">
+  <h2 id="endTitle">Niveau termin&eacute;</h2>
+  <div class="stats"><span>Cristaux <b id="endCoins">0</b></span><span>Temps <b id="endTime">0:00</b></span></div>
+  <button class="btn" id="nextBtn">Continuer</button>
+  <button class="btn ghost" id="restartBtn">Recommencer</button>
+</div>
+
+<div id="stick"><div id="knob"></div></div>
+<div id="jump">&#9650;</div>
+<div class="hint">ZQSD / FL&Egrave;CHES &middot; ESPACE = SAUT &middot; SOURIS = CAM&Eacute;RA</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------------- renderer ---------------- */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x86c9f7);
+scene.fog = new THREE.Fog(0x86c9f7, 45, 120);
+
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 400);
+
+const hemi = new THREE.HemisphereLight(0xdff3ff, 0x2a3f66, 1.05);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.1);
+sun.position.set(18, 30, 14);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 120;
+sun.shadow.camera.left = -40;
+sun.shadow.camera.right = 40;
+sun.shadow.camera.top = 40;
+sun.shadow.camera.bottom = -40;
+sun.shadow.bias = -0.0012;
+scene.add(sun);
+
+/* ---------------- world ---------------- */
+const colliders = [];
+const movers = [];
+const coins = [];
+let goalMesh = null;
+
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+function addPlatform(p, s, color, move) {
+  const mat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.62, metalness: 0.08 });
+  const mesh = new THREE.Mesh(boxGeo, mat);
+  mesh.scale.set(s[0], s[1], s[2]);
+  mesh.position.set(p[0], p[1], p[2]);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+
+  const col = {
+    mesh: mesh,
+    base: new THREE.Vector3(p[0], p[1], p[2]),
+    half: new THREE.Vector3(s[0] / 2, s[1] / 2, s[2] / 2),
+    min: new THREE.Vector3(p[0] - s[0] / 2, p[1] - s[1] / 2, p[2] - s[2] / 2),
+    max: new THREE.Vector3(p[0] + s[0] / 2, p[1] + s[1] / 2, p[2] + s[2] / 2),
+    delta: new THREE.Vector3()
+  };
+  colliders.push(col);
+  if (move) {
+    col.move = move;
+    movers.push(col);
+  }
+  return col;
+}
+
+function addCoin(x, y, z) {
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.34, 0),
+    new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9f1c, emissiveIntensity: 0.55, metalness: 0.5, roughness: 0.25 })
+  );
+  core.castShadow = true;
+  g.add(core);
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.62, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.14 })
+  );
+  g.add(halo);
+  g.position.set(x, y, z);
+  scene.add(g);
+  coins.push({ mesh: g, taken: false, baseY: y });
+}
+
+function addGoal(x, y, z) {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.5, 0.16, 16, 48),
+    new THREE.MeshStandardMaterial({ color: 0x28f0c8, emissive: 0x14c9a6, emissiveIntensity: 1.2, roughness: 0.3 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 1.6;
+  g.add(ring);
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.35, 1.35, 6, 32, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x28f0c8, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+  );
+  beam.position.y = 3;
+  g.add(beam);
+  g.position.set(x, y, z);
+  scene.add(g);
+  goalMesh = g;
+}
+
+function clearWorld() {
+  colliders.length = 0;
+  movers.length = 0;
+  coins.length = 0;
+  goalMesh = null;
+  while (scene.children.length) {
+    const c = scene.children.pop();
+    if (c.geometry && c.geometry !== boxGeo) c.geometry.dispose();
+    if (c.material) {
+      if (Array.isArray(c.material)) c.material.forEach(function (m) { m.dispose(); });
+      else c.material.dispose();
+    }
+  }
+  scene.add(hemi);
+  scene.add(sun);
+  scene.add(playerGroup);
+}
+
+/* ---------------- levels ---------------- */
+const LEVELS = [
+  {
+    name: 'Prairie',
+    sky: 0x86c9f7, fog: 0x86c9f7, spawn: [0, 3, 4],
+    platforms: [
+      { p: [0, 0, 0], s: [10, 1, 10], c: 0x7bd389 },
+      { p: [0, 1.4, -9], s: [6, 1, 6], c: 0x6fc3a5 },
+      { p: [5, 2.6, -15], s: [5, 1, 5], c: 0x7bd389 },
+      { p: [11, 3.8, -20], s: [5, 1, 5], c: 0x6fc3a5 },
+      { p: [11, 3.8, -28], s: [8, 1, 8], c: 0x7bd389 }
+    ],
+    coins: [[0, 3, -5], [3, 4.2, -12], [9, 5.2, -18], [11, 6.2, -24], [13, 6, -30]],
+    goal: [11, 3.8, -28]
+  },
+  {
+    name: 'Nuages',
+    sky: 0xa9d8ff, fog: 0xcfe9ff, spawn: [0, 3, 4],
+    platforms: [
+      { p: [0, 0, 0], s: [8, 1, 8], c: 0x9bb8e6 },
+      { p: [0, 1.6, -8], s: [4, 1, 4], c: 0x89a7dd, move: { axis: 'x', amp: 4.5, speed: 0.9 } },
+      { p: [0, 3, -17], s: [4, 1, 4], c: 0x9bb8e6 },
+      { p: [0, 4.4, -26], s: [4, 1, 4], c: 0x89a7dd, move: { axis: 'z', amp: 4.5, speed: 1.1 } },
+      { p: [0, 5.6, -36], s: [7, 1, 7], c: 0x9bb8e6 }
+    ],
+    coins: [[0, 3.4, -4], [2, 5, -12], [0, 6.4, -21], [-2, 7.4, -30], [0, 8.4, -36]],
+    goal: [0, 5.6, -36]
+  },
+  {
+    name: 'Cristal',
+    sky: 0x2a2b6b, fog: 0x3a3a7d, spawn: [0, 3, 3],
+    platforms: [
+      { p: [0, 0, 0], s: [7, 1, 7], c: 0x5b6ee1 },
+      { p: [4, 1.8, -7], s: [3, 1, 3], c: 0x7c5cff, move: { axis: 'x', amp: 3.5, speed: 1.4 } },
+      { p: [0, 3.4, -14], s: [3, 1, 3], c: 0x5b6ee1 },
+      { p: [-4, 5, -20], s: [3, 1, 3], c: 0x7c5cff, move: { axis: 'y', amp: 1.6, speed: 1.7 } },
+      { p: [0, 6.6, -27], s: [3, 1, 3], c: 0x5b6ee1 },
+      { p: [5, 7.8, -33], s: [3, 1, 3], c: 0x7c5cff, move: { axis: 'z', amp: 3, speed: 1.9 } },
+      { p: [5, 8.4, -42], s: [7, 1, 7], c: 0x5b6ee1 }
+    ],
+    coins: [[2, 3.6, -3], [4, 5.4, -10], [0, 6.4, -17], [-4, 8, -23], [0, 9.4, -30], [5, 10.4, -37]],
+    goal: [5, 8.4, -42]
+  }
+];
+
+/* ---------------- player ---------------- */
+const playerGroup = new THREE.Group();
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0x28f0c8, emissive: 0x0b8f78, emissiveIntensity: 0.45, roughness: 0.35, metalness: 0.25 });
+const bodyMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.5, 8, 16), bodyMat);
+bodyMesh.castShadow = true;
+playerGroup.add(bodyMesh);
+
+const eyeMat = new THREE.MeshStandardMaterial({ color: 0x06121f, roughness: 0.2 });
+const eyeGeo = new THREE.SphereGeometry(0.075, 12, 12);
+const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+eyeL.position.set(-0.14, 0.22, -0.4);
+eyeR.position.set(0.14, 0.22, -0.4);
+playerGroup.add(eyeL);
+playerGroup.add(eyeR);
+scene.add(playerGroup);
+
+const R = 0.62;
+const player = {
+  pos: new THREE.Vector3(0, 3, 4),
+  vel: new THREE.Vector3(0, 0, 0),
+  grounded: false,
+  coyote: 0
+};
+
+/* ---------------- state ---------------- */
+const state = {
+  mode: 'idle',
+  level: 0,
+  lives: 3,
+  coins: 0,
+  totalCoins: 0,
+  startTime: 0,
+  elapsed: 0,
+  facing: 0
+};
+
+const input = { x: 0, y: 0, jump: false, jumpPressed: false };
+let camYaw = 0, camPitch = 0.34, camDist = 9.5;
+
+/* ---------------- build level ---------------- */
+function buildLevel(index) {
+  clearWorld();
+  const L = LEVELS[index];
+
+  scene.background = new THREE.Color(L.sky);
+  scene.fog = new THREE.Fog(L.fog, 45, 130);
+
+  L.platforms.forEach(function (p) { addPlatform(p.p, p.s, p.c, p.move); });
+  L.coins.forEach(function (c) { addCoin(c[0], c[1], c[2]); });
+  addGoal(L.goal[0], L.goal[1] + 0.5, L.goal[2]);
+
+  player.pos.set(L.spawn[0], L.spawn[1], L.spawn[2]);
+  player.vel.set(0, 0, 0);
+  state.coins = 0;
+  state.totalCoins = L.coins.length;
+  state.elapsed = 0;
+  state.startTime = performance.now();
+
+  camYaw = 0;
+  camPitch = 0.34;
+  document.getElementById('hLevel').textContent = String(index + 1);
+  document.getElementById('hLives').textContent = String(state.lives);
+  updateHud();
+}
+
+function updateHud() {
+  document.getElementById('hCoins').textContent = state.coins + '/' + state.totalCoins;
+  const s = Math.floor(state.elapsed / 1000);
+  document.getElementById('hTime').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  document.getElementById('hLives').textContent = String(state.lives);
+}
+
+/* ---------------- audio ---------------- */
+let actx = null;
+function beep(freq, dur, vol, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || 'triangle';
+    o.frequency.value = freq;
+    g.gain.value = vol || 0.05;
+    o.connect(g); g.connect(actx.destination);
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+    o.stop(actx.currentTime + dur + 0.02);
+  } catch (e) { /* silencieux */ }
+}
+
+/* ---------------- physics ---------------- */
+const tmpV = new THREE.Vector3();
+
+function collide() {
+  player.grounded = false;
+  for (let i = 0; i < colliders.length; i++) {
+    const b = colliders[i];
+    const cx = Math.max(b.min.x, Math.min(player.pos.x, b.max.x));
+    const cy = Math.max(b.min.y, Math.min(player.pos.y, b.max.y));
+    const cz = Math.max(b.min.z, Math.min(player.pos.z, b.max.z));
+
+    let dx = player.pos.x - cx;
+    let dy = player.pos.y - cy;
+    let dz = player.pos.z - cz;
+    let d2 = dx * dx + dy * dy + dz * dz;
+
+    if (d2 > R * R) continue;
+
+    let d = Math.sqrt(d2);
+    if (d < 0.0001) {
+      // centre à l'intérieur : on pousse vers le haut
+      player.pos.y = b.max.y + R;
+      if (player.vel.y < 0) player.vel.y = 0;
+      player.grounded = true;
+      continue;
+    }
+
+    const nx = dx / d, ny = dy / d, nz = dz / d;
+    const push = R - d;
+    player.pos.x += nx * push;
+    player.pos.y += ny * push;
+    player.pos.z += nz * push;
+
+    const vn = player.vel.x * nx + player.vel.y * ny + player.vel.z * nz;
+    if (vn < 0) {
+      player.vel.x -= vn * nx;
+      player.vel.y -= vn * ny;
+      player.vel.z -= vn * nz;
+    }
+    if (ny > 0.45) player.grounded = true;
+  }
+}
+
+function moveMovers(time) {
+  for (let i = 0; i < movers.length; i++) {
+    const b = movers[i];
+    const m = b.move;
+    const offset = Math.sin(time * m.speed) * m.amp;
+    const nx = b.base.x + (m.axis === 'x' ? offset : 0);
+    const ny = b.base.y + (m.axis === 'y' ? offset : 0);
+    const nz = b.base.z + (m.axis === 'z' ? offset : 0);
+
+    const dx = nx - b.mesh.position.x;
+    const dy = ny - b.mesh.position.y;
+    const dz = nz - b.mesh.position.z;
+
+    b.mesh.position.set(nx, ny, nz);
+    b.min.set(nx - b.half.x, ny - b.half.y, nz - b.half.z);
+    b.max.set(nx + b.half.x, ny + b.half.y, nz + b.half.z);
+
+    // porte le joueur s'il est posé dessus
+    const onTop = player.grounded &&
+      Math.abs(player.pos.y - (b.max.y + R)) < 0.35 &&
+      player.pos.x > b.min.x - 0.3 && player.pos.x < b.max.x + 0.3 &&
+      player.pos.z > b.min.z - 0.3 && player.pos.z < b.max.z + 0.3;
+    if (onTop) {
+      player.pos.x += dx;
+      player.pos.y += dy;
+      player.pos.z += dz;
+    }
+  }
+}
+
+/* ---------------- camera ---------------- */
+function updateCamera(dt) {
+  const target = tmpV.set(player.pos.x, player.pos.y + 1.1, player.pos.z);
+  const cx = target.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
+  const cy = target.y + Math.sin(camPitch) * camDist;
+  const cz = target.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+
+  const k = 1 - Math.pow(0.001, dt);
+  camera.position.x += (cx - camera.position.x) * k;
+  camera.position.y += (cy - camera.position.y) * k;
+  camera.position.z += (cz - camera.position.z) * k;
+  camera.lookAt(target);
+}
+
+/* ---------------- game flow ---------------- */
+function respawn() {
+  const L = LEVELS[state.level];
+  state.lives -= 1;
+  document.getElementById('hLives').textContent = String(state.lives);
+  if (state.lives <= 0) {
+    endLevel(false);
+    return;
+  }
+  player.pos.set(L.spawn[0], L.spawn[1], L.spawn[2]);
+  player.vel.set(0, 0, 0);
+}
+
+function endLevel(win) {
+  state.mode = 'ended';
+  const screen = document.getElementById('endScreen');
+  document.getElementById('endTitle').textContent = win
+    ? (state.level === LEVELS.length - 1 ? 'Tu as terminé tous les mondes !' : 'Niveau terminé !')
+    : 'Plus de vies';
+  document.getElementById('endCoins').textContent = state.coins + '/' + state.totalCoins;
+  const s = Math.floor(state.elapsed / 1000);
+  document.getElementById('endTime').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const nextBtn = document.getElementById('nextBtn');
+  if (!win) {
+    nextBtn.textContent = 'Réessayer';
+  } else if (state.level === LEVELS.length - 1) {
+    nextBtn.textContent = 'Rejouer';
+  } else {
+    nextBtn.textContent = 'Niveau suivant';
+  }
+  screen.classList.remove('hidden');
+  beep(win ? 660 : 180, win ? 0.35 : 0.5, 0.06, win ? 'triangle' : 'sawtooth');
+}
+
+function startLevel(index, keepLives) {
+  state.level = index;
+  if (!keepLives) state.lives = 3;
+  buildLevel(index);
+  state.mode = 'play';
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('endScreen').classList.add('hidden');
+}
+
+/* ---------------- loop ---------------- */
+let last = 0;
+
+function update(dt) {
+  if (state.mode !== 'play') return;
+
+  state.elapsed = performance.now() - state.startTime;
+
+  const time = performance.now() / 1000;
+  moveMovers(time);
+
+  // direction relative à la caméra
+  const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
+  const rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
+
+  let mx = fwdX * input.y + rightX * input.x;
+  let mz = fwdZ * input.y + rightZ * input.x;
+  const len = Math.hypot(mx, mz);
+  if (len > 1) { mx /= len; mz /= len; }
+
+  const speed = 7.2;
+  const accel = player.grounded ? 26 : 12;
+  player.vel.x += (mx * speed - player.vel.x) * Math.min(1, accel * dt);
+  player.vel.z += (mz * speed - player.vel.z) * Math.min(1, accel * dt);
+
+  if (input.jumpPressed) {
+    input.jumpPressed = false;
+    if (player.grounded || player.coyote > 0) {
+      player.vel.y = 10.4;
+      player.grounded = false;
+      player.coyote = 0;
+      beep(420, 0.1, 0.035, 'square');
+    }
+  }
+
+  player.vel.y -= 26 * dt;
+  if (player.vel.y < -32) player.vel.y = -32;
+
+  player.pos.x += player.vel.x * dt;
+  player.pos.y += player.vel.y * dt;
+  player.pos.z += player.vel.z * dt;
+
+  collide();
+  if (player.grounded) player.coyote = 0.12;
+  else player.coyote = Math.max(0, player.coyote - dt);
+
+  // chute dans le vide
+  if (player.pos.y < -14) {
+    beep(200, 0.3, 0.05, 'sawtooth');
+    respawn();
+  }
+
+  // cristaux
+  for (let i = 0; i < coins.length; i++) {
+    const c = coins[i];
+    if (c.taken) continue;
+    c.mesh.rotation.y += dt * 2.2;
+    c.mesh.position.y = c.baseY + Math.sin(time * 2 + i) * 0.16;
+    const dx = c.mesh.position.x - player.pos.x;
+    const dy = c.mesh.position.y - player.pos.y;
+    const dz = c.mesh.position.z - player.pos.z;
+    if (dx * dx + dy * dy + dz * dz < 1.5) {
+      c.taken = true;
+      c.mesh.visible = false;
+      state.coins += 1;
+      updateHud();
+      beep(880, 0.09, 0.04, 'square');
+      setTimeout(function () { beep(1180, 0.08, 0.03, 'square'); }, 60);
+    }
+  }
+
+  // portail
+  if (goalMesh) {
+    goalMesh.rotation.y += dt * 0.8;
+    const dx = goalMesh.position.x - player.pos.x;
+    const dz = goalMesh.position.z - player.pos.z;
+    if (dx * dx + dz * dz < 3.6 && Math.abs(goalMesh.position.y - player.pos.y) < 3) {
+      endLevel(true);
+      return;
+    }
+  }
+
+  // orientation visuelle
+  if (len > 0.05) {
+    const targetAngle = Math.atan2(mx, mz);
+    let diff = targetAngle - state.facing;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    state.facing += diff * Math.min(1, dt * 12);
+  }
+
+  playerGroup.position.copy(player.pos);
+  playerGroup.rotation.y = state.facing;
+
+  updateCamera(dt);
+  updateHud();
+}
+
+function frame(ts) {
+  if (!last) last = ts;
+  let dt = (ts - last) / 1000;
+  last = ts;
+  if (dt > 0.05) dt = 0.05;
+
+  update(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- input : clavier ---------------- */
+const keys = {};
+window.addEventListener('keydown', function (e) {
+  const k = e.key.toLowerCase();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].indexOf(e.key.toLowerCase()) !== -1 || e.key === ' ') e.preventDefault();
+  keys[k] = true;
+  if (e.key === ' ' || e.code === 'Space') { input.jumpPressed = true; input.jump = true; }
+});
+window.addEventListener('keyup', function (e) {
+  keys[e.key.toLowerCase()] = false;
+  if (e.key === ' ' || e.code === 'Space') input.jump = false;
+});
+
+function readKeyboard() {
+  let x = 0, y = 0;
+  if (keys['arrowleft'] || keys['a'] || keys['q']) x -= 1;
+  if (keys['arrowright'] || keys['d']) x += 1;
+  if (keys['arrowup'] || keys['w'] || keys['z']) y += 1;
+  if (keys['arrowdown'] || keys['s']) y -= 1;
+  if (input.touchActive) return;
+  input.x = x;
+  input.y = y;
+}
+
+/* ---------------- input : tactile ---------------- */
+const stick = document.getElementById('stick');
+const knob = document.getElementById('knob');
+let stickId = null;
+let stickCX = 0, stickCY = 0;
+
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+  document.body.classList.add('touch');
+}
+
+function stickStart(e) {
+  const t = e.changedTouches ? e.changedTouches[0] : e;
+  stickId = t.identifier !== undefined ? t.identifier : 'mouse';
+  const r = stick.getBoundingClientRect();
+  stickCX = r.left + r.width / 2;
+  stickCY = r.top + r.height / 2;
+  input.touchActive = true;
+  stickMove(e);
+}
+function stickMove(e) {
+  if (stickId === null) return;
+  const list = e.changedTouches || [e];
+  for (let i = 0; i < list.length; i++) {
+    const t = list[i];
+    const id = t.identifier !== undefined ? t.identifier : 'mouse';
+    if (id !== stickId) continue;
+    let dx = t.clientX - stickCX;
+    let dy = t.clientY - stickCY;
+    const max = 52;
+    const d = Math.hypot(dx, dy);
+    if (d > max) { dx = dx / d * max; dy = dy / d * max; }
+    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    input.x = dx / max;
+    input.y = -dy / max;
+  }
+}
+function stickEnd() {
+  stickId = null;
+  input.touchActive = false;
+  input.x = 0;
+  input.y = 0;
+  knob.style.transform = 'translate(0,0)';
+}
+
+stick.addEventListener('touchstart', function (e) { e.preventDefault(); stickStart(e); }, { passive: false });
+stick.addEventListener('touchmove', function (e) { e.preventDefault(); stickMove(e); }, { passive: false });
+stick.addEventListener('touchend', function (e) { e.preventDefault(); stickEnd(); }, { passive: false });
+stick.addEventListener('touchcancel', stickEnd);
+
+const jumpBtn = document.getElementById('jump');
+jumpBtn.addEventListener('touchstart', function (e) {
+  e.preventDefault();
+  input.jumpPressed = true;
+  input.jump = true;
+}, { passive: false });
+jumpBtn.addEventListener('touchend', function (e) { e.preventDefault(); input.jump = false; }, { passive: false });
+
+/* ---------------- caméra : souris / glissement ---------------- */
+let dragging = false, dragX = 0, dragY = 0, dragId = null;
+
+canvas.addEventListener('pointerdown', function (e) {
+  dragging = true;
+  dragId = e.pointerId;
+  dragX = e.clientX;
+  dragY = e.clientY;
+});
+window.addEventListener('pointermove', function (e) {
+  if (!dragging || e.pointerId !== dragId) return;
+  const dx = e.clientX - dragX;
+  const dy = e.clientY - dragY;
+  dragX = e.clientX;
+  dragY = e.clientY;
+  camYaw -= dx * 0.006;
+  camPitch = Math.max(0.02, Math.min(1.15, camPitch + dy * 0.004));
+});
+window.addEventListener('pointerup', function () { dragging = false; dragId = null; });
+window.addEventListener('pointercancel', function () { dragging = false; dragId = null; });
+
+/* ---------------- ui ---------------- */
+document.getElementById('startBtn').addEventListener('click', function () {
+  startLevel(0, false);
+});
+document.getElementById('nextBtn').addEventListener('click', function () {
+  if (state.lives <= 0) { startLevel(state.level, false); return; }
+  if (state.level >= LEVELS.length - 1) { startLevel(0, false); return; }
+  startLevel(state.level + 1, true);
+});
+document.getElementById('restartBtn').addEventListener('click', function () {
+  startLevel(0, false);
+});
+
+window.addEventListener('resize', function () {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ---------------- boot ---------------- */
+buildLevel(0);
+state.mode = 'idle';
+playerGroup.position.copy(player.pos);
+camera.position.set(0, 8, 16);
+camera.lookAt(0, 2, 0);
+
+setInterval(readKeyboard, 16);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
