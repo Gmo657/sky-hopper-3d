@@ -534,6 +534,7 @@ const PROP_MODELS = {};
 const propLoader = new GLTFLoader();
 [['tree', 'assets/tree_high.glb'], ['tree2', 'assets/tree_med.glb'], ['rock', 'assets/rock.glb'], ['cliff', 'assets/cliff.glb']].forEach(function (entry) {
   propLoader.load(entry[1], function (gltf) {
+    try {
     const box = new THREE.Box3().setFromObject(gltf.scene);
     PROP_MODELS[entry[0]] = {
       scene: gltf.scene,
@@ -541,7 +542,8 @@ const propLoader = new GLTFLoader();
       bottom: box.min.y
     };
     decoratePlatforms();
-  });
+    } catch (err) { var el = document.getElementById('hCoins'); if (el) el.textContent = 'ERR ' + err.message; }
+  }, undefined, function (e) { var el2 = document.getElementById('hCoins'); if (el2) el2.textContent = 'LOADFAIL ' + entry[0]; });
 });
 
 function clearProps() {
@@ -553,7 +555,7 @@ function decoratePlatforms() {
   clearProps();
   if (!PROP_MODELS.tree) return;
 
-  colliders.forEach(function (c, i) {
+  try { colliders.forEach(function (c, i) {
     if (c.move) return;
     const w = c.half.x * 2, d = c.half.z * 2;
     if (w < 2.6 || d < 2.6) return;
@@ -581,7 +583,7 @@ function decoratePlatforms() {
     o.traverse(function (mm) { if (mm.isMesh) mm.castShadow = true; });
     scene.add(o);
     props.push(o);
-  });
+  }); } catch (err) { var el3 = document.getElementById('hCoins'); if (el3) el3.textContent = 'PROPS ' + err.message; }
 }
 
 function clearWorld() {
